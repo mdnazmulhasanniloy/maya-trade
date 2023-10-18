@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { BsXCircleFill } from "react-icons/bs";
 import { useAddProductMutation } from "../../../../../features/productSlice/productApi";
+import { useGetCategoriesQuery } from "../../../../../features/categorySlice/categoryApi";
 import { useForm } from "react-hook-form";
 import { useDispatch } from "react-redux";
 import moment from "moment";
@@ -9,13 +10,17 @@ import toast from "react-hot-toast";
 const AddProductModal = ({ setAddProductModal }) => {
   const [addProduct, { isLoading, isSuccess, isError }] =
     useAddProductMutation();
+  const { data } = useGetCategoriesQuery();
+  const [category, setCategory] = useState({});
+  const [loading, setLoading] = useState(false);
+  const categories = data?.data;
   const {
     register,
     formState: { errors },
     handleSubmit,
+    watch,
     control,
   } = useForm();
-  const [loading, setLoading] = useState(false);
   const justNow = moment();
   const dispatch = useDispatch();
 
@@ -29,19 +34,23 @@ const AddProductModal = ({ setAddProductModal }) => {
       toast.error("Something was wrong ", { id: "product" });
     }
   }, [isLoading, isSuccess, isError]);
-  const product = {
-    title: "",
-    img: "",
-    price: "",
-    discount: "",
-    description: "",
-    createAt: justNow,
-    inStock: true,
-    category: { categoryId: "", categoryName: "" },
-    keywords: [],
-    rating: ["UserId"],
-    like: ["UserId"],
-  };
+
+  useEffect(() => {
+    const subscription = watch((value, { name, type }) => {
+      if (name === "category") {
+        categories?.forEach((each) => {
+          if (each?._id === value?.category) {
+            setCategory({
+              category_id: each?._id,
+              categoryName: each?.name,
+            });
+            return;
+          }
+        });
+      }
+    });
+    return () => subscription.unsubscribe();
+  });
 
   const onSubmit = async (data) => {
     setLoading(true);
@@ -67,10 +76,7 @@ const AddProductModal = ({ setAddProductModal }) => {
             description: data?.description,
             createAt: justNow,
             inStock: data?.inStock,
-            category: {
-              categoryId: data?.category?._id,
-              categoryName: data?.category?.name,
-            },
+            category: category,
             keywords: [],
             rating: [],
             like: [],
@@ -90,7 +96,7 @@ const AddProductModal = ({ setAddProductModal }) => {
       <div className="justify-center items-center flex overflow-x-hidden overflow-y-hidden fixed inset-0 z-[20030] outline-none focus:outline-none h-100 mx-4">
         <div
           className="relative w-full h-[600px] sm:w-[500px] md:w-[750px] lg:w-[900px]  
-        overflow-y-scroll overflow-hidden py-2 sm:py-4 lg:py-4 px-2 sm:px-4 md:px-6 mx-4 bg-white rounded-lg shadow-2xl"
+        overflow-y-scroll  overflow-hidden py-2 sm:py-4 lg:py-4 px-2 sm:px-4 md:px-6 mx-4 bg-white rounded-lg shadow-2xl"
         >
           <div className="px-2 pt-2 flex w-full justify-between">
             <div className="flex items-end justify-center my-5  gap-2">
@@ -168,10 +174,11 @@ const AddProductModal = ({ setAddProductModal }) => {
                       errors?.category ? "select-error" : "select-accent"
                     }`}
                   >
-                    <option disabled selected>
-                      Dark mode or light mode?
-                    </option>
-                    <option>Auto</option>
+                    {categories?.map((each) => (
+                      <option key={each?._id} value={each?._id}>
+                        {each?.name}
+                      </option>
+                    ))}
                   </select>
                   {errors.category && (
                     <p className=" text-red-600 mt-3">
@@ -305,14 +312,12 @@ const AddProductModal = ({ setAddProductModal }) => {
                     </p>
                   )}
                 </div>
-                {/* inStock field end */}
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-10"></div>
+                {/* inStock field end */}{" "}
               </div>
               <button
                 type="submit"
                 disabled={isLoading || loading}
-                className="btn btn-accent"
+                className="my-10 btn btn-accent"
               >
                 {(isLoading || loading) && (
                   <span className="loading loading-spinner"></span>
